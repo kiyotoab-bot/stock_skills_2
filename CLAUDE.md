@@ -151,8 +151,11 @@ Data (src/data/)
                     J-Quants も期末時点なので、期末より後の増資はどちらにも出ないことがある
   asset_history.py — 総資産の推移（KIK-789）。日次で data/history/assets.jsonl に1点記録し、
                     それ以前はレポート本文の「総資産 … ¥N」から推計（外れ値±15%は除外・破線で区別）
-  dashboard.py   — 資産推移・配分・売買・戦略・選定条件を data/dashboard/index.html に出す（KIK-789）。
+  dashboard.py   — 資産推移・配分・保有の根拠・監視銘柄・売買・戦略・選定条件を data/dashboard/index.html に出す（KIK-789）。
                     外部 CDN を読まない1ファイル（グラフは dashboard_svg.py の inline SVG）。個人情報を外に出さない
+  dashboard_holdings.py — ダッシュボードの「保有銘柄と買った根拠」「監視銘柄」（KIK-791）。
+                    根拠は取得日に最も近い thesis（+7日まで）と取得前45日の target（買うまでの判断）。
+                    監視銘柄は未保有で resolves で閉じていない target がある銘柄（FT1 と同じ定義）+ WL 一覧。判断はしない
   dilution.py    — 増資（希薄化）履歴の判定（EC6・父娘本 2026-09-21）
                     J-Quants 短信の期末発行済株数を3年遡り、隣接+5%か
                     累計+10%（MSCB等の段階的希薄化）で WARN。+80%以上=分割、
