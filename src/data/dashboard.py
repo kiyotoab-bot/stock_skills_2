@@ -20,6 +20,7 @@ from typing import Callable, Optional
 import yaml
 
 from src.data import dashboard_svg as svg
+from src.data import dashboard_holdings as hold
 
 DEFAULT_OUT = "data/dashboard/index.html"
 
@@ -71,7 +72,7 @@ def collect(base_dir: str = ".", price_fn: Optional[Callable[[str], Optional[flo
     """ディスク（と任意で株価）から表示用の材料を集める."""
     from src.data.asset_history import load_asset_history
     from src.data.monthly_check import load_trades
-    from src.data.note_manager import load_notes
+    from src.data.note_manager import get_stop_levels, load_notes
     from src.data.portfolio_io import load_cash_balance, load_portfolio
 
     base = Path(base_dir)
@@ -80,10 +81,7 @@ def collect(base_dir: str = ".", price_fn: Optional[Callable[[str], Optional[flo
     for p in load_portfolio(str(data / "portfolio.csv")):
         price = price_fn(p["symbol"]) if price_fn else None
         positions.append({**p, "price": price})
-    try:
-        lessons = load_notes(note_type="lesson", base_dir=str(data / "notes"))
-    except Exception:  # noqa: BLE001
-        lessons = []
+    notes = _safe(lambda: load_notes(base_dir=str(data / "notes")), [])
     return {
         "generated_at": datetime.datetime.now().isoformat(timespec="minutes"),
         "history": load_asset_history(str(data / "history" / "assets.jsonl"), str(data / "reports")),
@@ -92,7 +90,11 @@ def collect(base_dir: str = ".", price_fn: Optional[Callable[[str], Optional[flo
         "cash": _safe(lambda: load_cash_balance(str(data / "cash_balance.json")), {}),
         "allocation": _yaml(base / "config" / "allocation.yaml"),
         "checklists": _yaml(base / "config" / "checklists.yaml"),
-        "lessons": [n for n in lessons if n.get("persistence") == "permanent"],
+        "lessons": [n for n in notes if n.get("type") == "lesson" and n.get("persistence") == "permanent"],
+        # KIK-791: 保有の根拠（thesis）と監視銘柄（未完了の target）
+        "notes": notes,
+        "watchlists": _safe(lambda: hold.load_watchlists(str(data / "watchlists")), {}),
+        "stops": _safe(lambda: get_stop_levels(str(data / "notes"), str(data / "history" / "trade")), {}),
     }
 
 
@@ -279,6 +281,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 system-ui,-appl
 main{max-width:960px;margin:0 auto;padding:24px 16px 64px}
 header h1{font-size:20px;margin:0}header p{color:var(--muted);margin:4px 0 0}
 nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0;margin:12px 0 8px;z-index:1}
+nav{overflow-x:auto;white-space:nowrap}
 nav a{color:var(--c-line);margin-right:14px;text-decoration:none}
 section{margin:28px 0}h2{font-size:17px;border-bottom:1px solid var(--line);padding-bottom:4px}h3{font-size:14px;margin:16px 0 6px}
 .kpi b{font-size:18px}.note,.empty{color:var(--muted);font-size:12px}
@@ -305,18 +308,18 @@ summary{cursor:pointer;font-weight:600}.apply{color:var(--muted);font-weight:400
 
 def render(ctx: dict) -> str:
     """表示用の材料（``collect()`` の戻り値）から HTML を作る."""
-    body = (_section_assets(ctx) + _section_allocation(ctx) + _section_trades(ctx)
-            + _section_strategy(ctx) + _section_criteria(ctx))
-    nav = "".join(f'<a href="#s{i}">{t}</a>' for i, t in enumerate(
-        ("資産推移", "現在の配分", "売買の推移", "戦略", "選定条件"), 1))
+    body = (_section_assets(ctx) + _section_allocation(ctx) + hold.section_holdings(ctx)
+            + hold.section_watch(ctx) + _section_trades(ctx) + _section_strategy(ctx) + _section_criteria(ctx))
+    titles = ("資産推移", "現在の配分", "保有の根拠", "監視銘柄", "売買の推移", "戦略", "選定条件")
+    nav = "".join(f'<a href="#s{i}">{t}</a>' for i, t in enumerate(titles, 1))
     # セクションにアンカーを振る
-    for i in range(1, 6):
+    for i in range(1, len(titles) + 1):
         body = body.replace("<section>", f'<section id="s{i}">', 1)
     return ("<!doctype html><html lang='ja'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             "<meta name='referrer' content='no-referrer'>"
             "<title>stock-skills ダッシュボード</title>"
-            f"<style>{_CSS}</style></head><body><main><header><h1>stock-skills ダッシュボード</h1>"
+            f"<style>{_CSS}{hold.CSS}</style></head><body><main><header><h1>stock-skills ダッシュボード</h1>"
             f"<p>生成 {escape(ctx.get('generated_at', ''))}・このファイルは PC の中だけで開きます（外部への通信なし）</p>"
             f"</header><nav>{nav}</nav>{body}</main></body></html>")
 
