@@ -350,6 +350,12 @@ tools:
       load_asset_history:
         description: "総資産の推移。日次の記録 + 過去レポート本文からの推計（source=report_text・外れ値±15%は除外）"
         when: "資産推移を数字で答えるとき"
+      save_strategy_board:
+        description: "長期戦略ボード（summary / advice[title,body,basis,needs_approval] / plan[month,role,symbol,status,note] / candidates[group,rank,symbol,name,role,strategy,why,condition,risk,status,metrics] / risks / not_doing / sources / data_asof）を data/strategy/longterm.json に保存。前の版は history/ に残す（KIK-792）"
+        when: "「長期の戦略」「長期投資のアドバイスと銘柄選定」をまとめたとき。保存後に build_dashboard → open_dashboard"
+      load_strategy_board:
+        description: "最新の長期戦略ボード（無ければ None）"
+        when: "前回の長期戦略と比べるとき"
   rates:
     source: tools/rates.py
     functions:

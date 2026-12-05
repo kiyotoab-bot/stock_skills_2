@@ -21,6 +21,7 @@ import yaml
 
 from src.data import dashboard_svg as svg
 from src.data import dashboard_holdings as hold
+from src.data import dashboard_strategy as strat
 
 DEFAULT_OUT = "data/dashboard/index.html"
 
@@ -94,6 +95,8 @@ def collect(base_dir: str = ".", price_fn: Optional[Callable[[str], Optional[flo
         # KIK-791: 保有の根拠（thesis）と監視銘柄（未完了の target）
         "notes": notes,
         "watchlists": _safe(lambda: hold.load_watchlists(str(data / "watchlists")), {}),
+        # KIK-792: 長期戦略ボード（strategist が save_strategy_board で書く）
+        "strategy_board": _safe(lambda: strat.load_strategy_board(str(data / "strategy" / "longterm.json")), None),
         "stops": _safe(lambda: get_stop_levels(str(data / "notes"), str(data / "history" / "trade")), {}),
     }
 
@@ -308,9 +311,10 @@ summary{cursor:pointer;font-weight:600}.apply{color:var(--muted);font-weight:400
 
 def render(ctx: dict) -> str:
     """表示用の材料（``collect()`` の戻り値）から HTML を作る."""
-    body = (_section_assets(ctx) + _section_allocation(ctx) + hold.section_holdings(ctx)
+    body = (_section_assets(ctx) + _section_allocation(ctx) + strat.section_strategy_board(ctx)
+            + hold.section_holdings(ctx)
             + hold.section_watch(ctx) + _section_trades(ctx) + _section_strategy(ctx) + _section_criteria(ctx))
-    titles = ("資産推移", "現在の配分", "保有の根拠", "監視銘柄", "売買の推移", "戦略", "選定条件")
+    titles = ("資産推移", "現在の配分", "長期戦略", "保有の根拠", "監視銘柄", "売買の推移", "戦略", "選定条件")
     nav = "".join(f'<a href="#s{i}">{t}</a>' for i, t in enumerate(titles, 1))
     # セクションにアンカーを振る
     for i in range(1, len(titles) + 1):
@@ -319,7 +323,7 @@ def render(ctx: dict) -> str:
             "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             "<meta name='referrer' content='no-referrer'>"
             "<title>stock-skills ダッシュボード</title>"
-            f"<style>{_CSS}{hold.CSS}</style></head><body><main><header><h1>stock-skills ダッシュボード</h1>"
+            f"<style>{_CSS}{hold.CSS}{strat.CSS}</style></head><body><main><header><h1>stock-skills ダッシュボード</h1>"
             f"<p>生成 {escape(ctx.get('generated_at', ''))}・このファイルは PC の中だけで開きます（外部への通信なし）</p>"
             f"</header><nav>{nav}</nav>{body}</main></body></html>")
 
