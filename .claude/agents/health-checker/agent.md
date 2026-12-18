@@ -423,6 +423,8 @@ from tools.watchlist import list_watchlists, load_watchlist
 
 # ⚠️ load_watchlist() が返すのは **シンボル文字列のリスト**（dict ではない）。
 #    引数なしだと "default" だけになるので、全リストを走査して統合する。
+#    KIK-793 以降、監視リストは priority（優先10）と reserve（控え20）の2段。移行前のテーマ別リストは
+#    data/watchlists/archive/ にあり list_watchlists() には出ない（＝監視対象外。意図した動作）。
 wl_symbols = sorted({sym for name in list_watchlists() for sym in load_watchlist(name)})
 candidates = []
 for sym in wl_symbols:

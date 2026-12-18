@@ -22,6 +22,7 @@ import yaml
 from src.data import dashboard_svg as svg
 from src.data import dashboard_holdings as hold
 from src.data import dashboard_strategy as strat
+from src.data.watchlist_rotation import entry_meta, load_ledger
 
 DEFAULT_OUT = "data/dashboard/index.html"
 
@@ -95,6 +96,8 @@ def collect(base_dir: str = ".", price_fn: Optional[Callable[[str], Optional[flo
         # KIK-791: 保有の根拠（thesis）と監視銘柄（未完了の target）
         "notes": notes,
         "watchlists": _safe(lambda: hold.load_watchlists(str(data / "watchlists")), {}),
+        # KIK-793: 優先・控えの登録日・理由（入れ替えの台帳から）
+        "watchlist_meta": _safe(lambda: entry_meta(load_ledger(str(data / "watchlist_ledger.jsonl"))), {}),
         # KIK-792: 長期戦略ボード（strategist が save_strategy_board で書く）
         "strategy_board": _safe(lambda: strat.load_strategy_board(str(data / "strategy" / "longterm.json")), None),
         "stops": _safe(lambda: get_stop_levels(str(data / "notes"), str(data / "history" / "trade")), {}),
