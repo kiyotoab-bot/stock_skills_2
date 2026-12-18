@@ -22,6 +22,11 @@ from html import escape
 from pathlib import Path
 from typing import Optional
 
+from src.data.watchlist_rotation import TIER_CAPS, TIER_LABELS, TIERS
+
+#: KIK-793 の2段 {名前: (表示名, 上限)}
+_TIER_NAMES = {t: (TIER_LABELS[t], TIER_CAPS[t]) for t in TIERS}
+
 #: 取得日より後に書いた thesis を「買った根拠」として拾う猶予
 THESIS_GRACE_DAYS = 7
 #: 「買うまでの判断」に出す target ノートの範囲（取得日の何日前から）と件数
@@ -225,14 +230,41 @@ def section_watch(ctx: dict) -> str:
     table = ("<table><thead><tr><th>銘柄</th><th>更新</th><th>次に見る時期・条件</th><th>WL</th>"
              f"<th>エントリー条件・戦略</th></tr></thead><tbody>{trs}</tbody></table>") if rows else \
         '<p class="empty">未完了の target ノートがある監視銘柄はありません。</p>'
+    tiers_html = section_tiers(wls, ctx.get("watchlist_meta") or {})
+    others = {k: v for k, v in wls.items() if k not in _TIER_NAMES} if tiers_html else wls
     lists = "".join(
         f"<details><summary>{escape(name)}（{len(syms)}銘柄）</summary>"
         f"<p class='syms'>{escape(' '.join(syms))}</p></details>"
-        for name, syms in sorted(wls.items()))
+        for name, syms in sorted(others.items()))
+    if tiers_html:
+        # 2段があるときは、残っているテーマ別リストだけを「その他」として出す（無ければ出さない）
+        rest = f"<h3>その他のウォッチリスト（{len(others)}本）</h3>{lists}" if lists else ""
+    else:
+        rest = f"<h3>ウォッチリスト（{len(wls)}本）</h3>" + (lists or '<p class="empty">なし</p>')
     return ("<section><h2>監視銘柄</h2>"
             f"<p class='note'>未保有で、resolves で閉じていない target ノートがある銘柄（{len(rows)}銘柄）。"
-            "FT1 と同じ判定です。</p>" + table
-            + f"<h3>ウォッチリスト（{len(wls)}本）</h3>" + (lists or '<p class="empty">なし</p>') + "</section>")
+            "FT1 と同じ判定です。</p>" + table + tiers_html + rest + "</section>")
+
+
+def section_tiers(wls: dict[str, list[str]], meta: dict[str, dict]) -> str:
+    """優先・控えの2段を、登録日と理由つきで出す（KIK-793）。2段が無ければ空文字."""
+    if not any(name in wls for name in _TIER_NAMES):
+        return ""
+    parts = []
+    for name, (label, cap) in _TIER_NAMES.items():
+        syms = wls.get(name, [])
+        trs = "".join(
+            f"<tr><td class='id'>{escape(s)}</td>"
+            f"<td class='n'>{escape(str((meta.get(s) or {}).get('added_on') or '-'))}</td>"
+            f"<td>{escape(str((meta.get(s) or {}).get('source') or '-'))}</td>"
+            f"<td>{escape(str((meta.get(s) or {}).get('reason') or '記録なし'))}</td></tr>"
+            for s in syms)
+        over = " ⚠ 上限超過" if len(syms) > cap else ""
+        parts.append(
+            f"<h3>{label}（{len(syms)}/{cap}）{over}</h3>"
+            + (("<table><thead><tr><th>銘柄</th><th>登録日</th><th>出どころ</th><th>理由</th></tr></thead>"
+                f"<tbody>{trs}</tbody></table>") if syms else '<p class="empty">なし</p>'))
+    return "".join(parts)
 
 
 CSS = """

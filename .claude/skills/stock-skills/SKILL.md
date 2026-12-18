@@ -763,6 +763,13 @@ DQ4 は**最新バーの日付しか見ない**ので、系列の途中が抜け
 `sync_all()` は `failed` があると `last_sync` を進めない（壊れたグラフに sync しても鮮度の WARN は消えない）。
 上の WARN が出たら、起動してから日次を続け、最後に sync を提案する。
 
+**監視リストの上限も日次で1回見る**（KIK-793）。入れ替えは週次・月次でしかしない。日次は印を出すだけ。
+
+```python
+from tools.watchlist import check_watchlist
+checks += check_watchlist()   # WR0: 優先10 / 控え20 の上限超過で WARN
+```
+
 週次にしか含まれない項目（リスク判定・アクションプラン・レビュー・需給）は、
 **週次を回さないと誰も気づかないまま抜け続ける**。実際 2026-07-27 から 08-06 まで
 10日間 週次が未実行で、その間リスク判定・Reviewer・需給がすべて抜けていた
@@ -799,6 +806,8 @@ Step 7: screener（条件付き — strategist指定のテーマ×地域でTop3+
   strategist の「やらないチェック」は「今月は買わない」であり「探さない」ではない。
   → やらないチェック該当でも screener は起動し、候補をウォッチリスト候補として提示する。
   ↓ risk-off + 逆張りなし → Step 6 スキップ。Step 7 はターゲット乖離redがあれば起動（ヘッジ/インカム補強候補を探す）、乖離なしならスキップ
+Step 7b: 監視銘柄の入れ替え案（KIK-793・毎週。screener をスキップした週も外す側は見る）
+  ↓
 Step 8: reviewer（auto_review で自動挿入）
   ↓ Step 6 スキップ → Step 8 もスキップ
 ```
@@ -829,6 +838,46 @@ for r in check_supply_demand(margins, deadlines):   # SD1 / SD2
 - **「やらないチェック」はscreener起動を阻害しない。** 「やらないチェック」該当時は結果に「📋 WL候補（買い保留）」ラベルを付与
 - 課題なし → 「現状維持が最善」と出力し、Step 7 をスキップ
 - 週次の Step 4 ターゲット乖離は全 green でも表示する（網羅的に見る目的）
+
+**監視銘柄の入れ替え — 優先10 / 控え20・承認制（KIK-793 / 2026-12-18 ユーザー判断）**
+
+監視リストは2段だけ: `data/watchlists/priority.json`（優先・上限10）と `reserve.json`（控え・上限20）。
+移行前のテーマ別リストは `data/watchlists/archive/` に置く（監視対象外。消さない）。
+入れる／外す／上げる／下げるの履歴は `data/watchlist_ledger.jsonl`。
+
+**銘柄を選ぶのは strategist。その時の相場を見て柔軟に決める**（ユーザー指示「銘柄選定は、その時の相場を見て
+柔軟に対応してください」）。材料は risk-assessor の verdict・sector_signal、screener の結果、点検の印。
+機械側は印を付けて案を検証するだけで、良し悪しは決めない。
+
+```python
+from tools.watchlist import load_tiers, review_watchlist, build_rotation_plan, apply_rotation
+flags = review_watchlist(held=held, notes=load_notes(), deadlines=deadlines,
+                         infos=infos, screened={sym: "YYYY-MM-DD", ...})   # WR1-WR5
+# → strategist が flags + 相場 + screener 結果から changes を作る
+plan = build_rotation_plan(changes)      # 上限・重複・理由の欠落を errors に出す。書かない
+# → 案を表で出し、承認事項に並べる。**承認されてから**:
+apply_rotation(changes, approved_by="推奨どおり")
+```
+
+| 印 | 条件 | 扱い |
+|:---|:---|:---|
+| WR1 | 保有した | **外す案に自動で入れる**（保有の管理に移る） |
+| WR2 | 優先にいて半年期日 pressure | 控えに下げるか点検 |
+| WR3 | 会社予想が suspect のまま登録から28日以上 | 外すか一次情報で解消するか点検 |
+| WR4 | 90日、ノートもスクリーニングへの登場もない | 外すか点検 |
+| WR5 | target が全部 resolves で閉じた | 次の予定を書くか外すか点検 |
+
+- ⚠️ **WR2-WR5 は「外せ」ではなく「点検が要る」。** 相場によっては残す（例: risk-off で
+  ディフェンシブを厚く持つ週は、動きのない高配当株を残してよい）。残す理由を1行書く
+- ⚠️ **上限まで埋まっていたら、入れる案は外す・下げる案と必ず組にする**（`build_plan` が上限超過を errors にする）
+- ⚠️ **承認前に `apply_rotation` を呼ばない。** `approved_by` が空なら書かない。理由が空の変更も弾く
+- 案の表: `| 変更 | 銘柄 | 段 | 理由（相場との関係） | 出どころ |`。入れる・外す・上げる・下げるを1表に
+- 入れる候補は SD1/SD2（需給）・DQ2 を通しておく（RP6 と同じ。需給を見ずに順位を付けない）
+- **初回の移行**（テーマ別リスト → 2段）は1回だけ `apply_rotation(changes, approved_by=..., archive_legacy=True)`。
+  移す銘柄も全部 `add` の change にし、`reason` / `source="migration"` を付ける（台帳に無い銘柄は
+  ダッシュボードで「記録なし」、WR3 で「登録日不明」になる）。残りのリストは `archive/` に移り消えない
+- priority / reserve を `save_watchlist` / `add_to_watchlist` / `remove_from_watchlist` で書かない（ValueError）。
+  「ウォッチリストに入れて」「外して」も `apply_rotation` を通す（ユーザーの明示指示を approved_by に入れる）
 
 #### 月次フロー（routine-monthly）（KIK-738）
 
@@ -862,6 +911,8 @@ Step 5: realized    — 今月と先月の確定売買・実現損益
 Step 5b: tactical   — 短期売買枠（KIK-751）。**overdue は省略禁止**
   ↓
 Step 6: strategist  — 今月の1回をどう使うか。発注する / 見送る / 枠を埋める作業をする
+Step 6b: 監視銘柄の組み直し（KIK-793）— 当月〜3ヶ月先の枠に紐づく銘柄を優先へ、紐づかない銘柄を控えへ。
+         相場（risk 判定・sector_signal）を見て strategist が決め、promote / demote 案を出す。承認後に反映
 Step 7: reviewer    — auto_review で自動挿入
 ```
 

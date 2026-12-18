@@ -412,6 +412,8 @@ examples:
     # KIK-772: 登録と同時に entry_conditions EC1-EC6 を通し、条件を target ノートに残す。
     # EC5（需給: 信用倍率15倍未満 / 半年期日 pressure でない）を落とさない。
     checklist: entry_conditions
+    # KIK-793: 入れる先は優先（priority・上限10）か控え（reserve・上限20）。ユーザーの明示指示が承認なので
+    # apply_rotation(changes, approved_by=<ユーザーの文言>) で反映し台帳に残す。上限なら外す案と組にして聞く
 
   - intent: "ウォッチリスト見せて"
     action: direct
@@ -424,6 +426,22 @@ examples:
     operation: watchlist_remove
     pattern: A
     header: "🎯 [direct] ウォッチリスト削除"
+    # KIK-793: apply_rotation([{"action": "remove", ...}], approved_by=<ユーザーの文言>)。理由を必ず残す
+
+  # --- 監視銘柄の入れ替え (KIK-793・2026-12-18) ---
+  # 週次 Step 7b / 月次 Step 6b でも動く。単独で頼まれたらリスク判定→strategist で案を出し、承認後に反映。
+  - intent: "監視銘柄を入れ替えて"
+    agents: [risk-assessor, strategist]
+    pattern: C
+    header: "🎯 [risk → strategist] 監視銘柄の入れ替え"
+    pf_state_required: true
+    note: "review_watchlist の印（WR1-WR5）+ 相場（verdict・sector_signal）で strategist が案を作る。build_rotation_plan で検証→承認→apply_rotation"
+
+  - intent: "WLを見直して"
+    agents: [risk-assessor, strategist]
+    pattern: C
+    header: "🎯 [risk → strategist] 監視銘柄の入れ替え"
+    pf_state_required: true
 
   - intent: "トヨタ100株買った"
     action: direct

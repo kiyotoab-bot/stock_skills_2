@@ -83,7 +83,7 @@ Tools (tools/)
   llm.py           — マルチLLM呼び出し（Gemini/GPT/Grok）
   portfolio_io.py  — PF CSV 読み書き（src/data/portfolio_io のファサード）
   notes.py         — 投資メモ読み書き（src/data/note_manager のファサード）
-  watchlist.py     — ウォッチリスト読み書き（JSON直接I/O）
+  watchlist.py     — ウォッチリスト読み書き（JSON直接I/O）+ 監視銘柄の入れ替え（src/data/watchlist_rotation.py のファサード・KIK-793）
   scoring.py       — 3軸品質スコアリング（src/data/scoring.py のファサード）
   dashboard.py     — 資産推移の記録とローカル HTML ダッシュボード（src/data/asset_history.py + dashboard.py のファサード・KIK-789）
   rates.py         — 米国債 10Y-2Y（src/data/treasury_yields.py のファサード。財務省 CMT → FRED。先物 2YY=F は使わない・KIK-779）
@@ -159,6 +159,12 @@ Data (src/data/)
   dashboard_strategy.py — ダッシュボードの「長期戦略」ボード（KIK-792）。strategist が書いた
                     アドバイス・投入計画・候補銘柄を data/strategy/longterm.json（gitignore 済み）から描く。
                     作成日と経過日数を出し、30日超で警告。前の版は data/strategy/history/ に残す
+  watchlist_rotation.py — 監視銘柄の入れ替え（KIK-793）。監視リストは2段: priority（優先・上限10）/
+                    reserve（控え・上限20）。移行前のテーマ別リストは data/watchlists/archive/（監視対象外・消さない）。
+                    点検の印 WR1-WR5（保有した/半年期日 pressure/会社予想未確認28日/90日動きなし/target 全閉じ）を
+                    付けるだけで良し悪しは決めない。選ぶのは strategist（その時の相場を見て柔軟に・ユーザー指示）。
+                    案は build_plan で上限・重複・理由欠落を検証し、承認後に apply_plan で2段と
+                    data/watchlist_ledger.jsonl（入れた日・理由・出どころ・承認の文言）に書く。approved_by が空なら書かない
   dilution.py    — 増資（希薄化）履歴の判定（EC6・父娘本 2026-09-21）
                     J-Quants 短信の期末発行済株数を3年遡り、隣接+5%か
                     累計+10%（MSCB等の段階的希薄化）で WARN。+80%以上=分割、

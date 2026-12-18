@@ -183,6 +183,32 @@ tools:
       load_watchlist:
         description: "ウォッチリスト読込"
         when: "ウォッチ中銘柄の参照時"
+      # KIK-793: 監視銘柄は2段（priority 優先10 / reserve 控え20）。実体は src/data/watchlist_rotation.py
+      load_tiers:
+        description: "優先・控えの2段を返す"
+        when: "週次・月次の入れ替え、日次の WR0"
+      review_watchlist:
+        description: "点検の印 WR1-WR5（保有した/半年期日 pressure/会社予想未確認/90日動きなし/予定が全部閉じた）。判断はしない"
+        when: "週次・月次の入れ替え案を作る前"
+      check_watchlist:
+        description: "日次用の機械チェック WR0（上限）/ WR（印の件数）"
+        when: "日次チェック"
+      build_rotation_plan:
+        description: "入れ替え案（add/remove/promote/demote）を検証する。上限・重複・理由の欠落を errors に出す。書かない"
+        when: "入れ替え案を出す直前"
+      apply_rotation:
+        description: "ユーザー承認後に2段のファイルと data/watchlist_ledger.jsonl へ反映。approved_by 必須"
+        when: "ユーザーが入れ替え案を承認したとき"
+      watchlist_meta:
+        description: "銘柄ごとの登録日・理由・出どころ"
+        when: "ダッシュボード・入れ替え案の表"
+      legacy_lists:
+        description: "2段以外の直下のリスト（移行前のテーマ別リスト）"
+        when: "初回の移行案を作るとき"
+      load_watchlist_ledger:
+        description: "入れ替えの履歴（data/watchlist_ledger.jsonl）"
+        when: "過去の入れ替え理由を確認するとき"
+      # save_watchlist / add_to_watchlist / remove_from_watchlist は priority / reserve を書けない（ValueError）
 
   scoring:
     source: tools/scoring.py

@@ -105,6 +105,18 @@ Before/After テーブルに **Target 列** を追加し、変更後がターゲ
 - 過去の lesson との整合性
 - 決算タイミングとの兼ね合い
 
+## 監視銘柄の入れ替え（KIK-793）
+
+週次（Step 7b）と月次（Step 6b）で、監視リスト2段（優先10 / 控え20）の入れ替え案を作る。
+
+- **その時の相場を見て柔軟に選ぶ**（2026-12-18 ユーザー指示）。risk-assessor の verdict・sector_signal、
+  screener の結果、今後3ヶ月の買い枠を材料に、入れる・外す・上げる・下げるを決める
+- `tools.watchlist.review_watchlist()` の印（WR1-WR5）は「点検が要る」の意味。WR1（保有した）以外は
+  外すと決まったものではない。残すなら理由を1行書く
+- 案は `build_rotation_plan()` で検証してから出す（上限超過は外す・下げる案と組にする）
+- 反映（`apply_rotation`）はユーザーの承認後にオーケストレーターが行う。strategist は書かない
+- 理由には相場との関係を書く（例:「risk-off で sector_signal が電力を favorable → 優先に上げる」）
+
 ## 担当機能
 
 ### 入替提案（swap）

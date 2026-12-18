@@ -137,6 +137,7 @@ orchestration.yaml に基づく自律修正ループ。スクリーニング0件
 | llm.py | (直接API呼び出し) | Gemini/GPT/Grok マルチLLM |
 | value_types.py | src/data/value_formulas.py + value_types.py + share_count.py | 3類型バリュー（資産・収益・シクリカル）の式と AV/EV/CY0 チェック（KIK-786）。決算書の項目は yahoo_client/_balance.py。時価総額は yfinance と J-Quants の株数を照合してから使う（DQ9・KIK-787） |
 | dashboard.py | src/data/asset_history.py + dashboard.py + dashboard_svg.py + dashboard_holdings.py + dashboard_strategy.py | 資産推移の記録（data/history/assets.jsonl）とローカル HTML ダッシュボード（data/dashboard/index.html・外部通信なし・KIK-789。保有の根拠・監視銘柄は KIK-791、長期戦略ボードは KIK-792） |
+| watchlist.py | src/data/watchlist_rotation.py | ウォッチリスト読み書きと監視銘柄の入れ替え（KIK-793）。優先10 / 控え20 の2段・点検の印 WR1-WR5・案の検証・承認後の反映と台帳 data/watchlist_ledger.jsonl。銘柄を選ぶのは strategist |
 
 ## Testing & Worktree Tooling（KIK-745/746/747）
 
